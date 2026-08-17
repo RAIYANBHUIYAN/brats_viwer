@@ -11,7 +11,83 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000 (or the port Next prints). No environment variables. You need a browser with WebGL2.
+Open http://localhost:3000 (or the port Next prints). No environment variables. You need a **WebGL2** browser (Chrome, Edge, Firefox) so the GPU can draw the volume.
+
+## How rendering works (GPU)
+
+The MRI is **not** rendered on Vercel or any server. Vercel only ships the website (HTML/JS). After you pick a folder, the **visitor’s GPU** draws the brain.
+
+1. **CPU (browser JS)** reads the folder, keeps `.nii` / `.nii.gz` / `.nii.zip`, unzips Zip64 archives, and hands raw bytes to Niivue.
+2. **Niivue** parses the NIfTI header/voxels, uploads the volume into a **WebGL2 3D texture** on the GPU.
+3. **3D view** — GPU **ray casting**: for each pixel, a shader walks a ray through the volume and composites intensity (colormap, opacity, threshold). Mouse orbit/zoom/pan only changes the camera; the GPU redraws.
+4. **2D MPR** — GPU samples one plane (axial / coronal / sagittal, or all three). The slice slider moves the plane in voxel space.
+5. **Seg overlay** — the `*_seg` volume is a second GPU texture. Voxel labels 1 / 2 / 4 are yellow / green / red (necrotic core / edema / enhancing tumor), not a brightness colormap.
+
+| Work | Where |
+| --- | --- |
+| Host the app | Vercel (or `npm run dev`) |
+| Read / unzip files | CPU in the browser |
+| 3D volume + slices | **GPU via WebGL2** (Niivue) |
+| MRI bytes | Stay in that browser tab — never uploaded |
+
+If WebGL2 is missing, the canvas shows a renderer error. A colormap (gray, viridis, …) only recolors MRI intensity. Overlay colors are BraTS labels and stay fixed.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph host ["Host — no GPU render"]
+    GH["GitHub"]
+    GHA["GitHub Actions"]
+    V["Vercel\nserves JS/CSS"]
+    GH --> GHA --> V
+  end
+
+  subgraph browser ["User browser"]
+    UI["Next.js page"]
+    Drop["FileDropZone"]
+    Src["volume-source\nCPU unzip"]
+    NV["Niivue + canvas"]
+    GPU["GPU WebGL2\n3D texture + ray cast"]
+    UI --> Drop --> Src --> NV --> GPU
+  end
+
+  User(["User"]) --> V
+  V -->|"download app"| UI
+  User -->|"folder stays local"| Drop
+```
+
+```
+src/app/page.tsx
+  └─ FileDropZone          folder → File[]
+  └─ volume-source.ts      File → { name, buffer }
+  └─ NiivueViewer.tsx      ArrayBuffer → GPU (Niivue.attachToCanvas)
+       └─ ViewerControls   view mode, opacity, colormap, overlay
+```
+
+No database, no API routes, no env vars for the viewer.
+
+## Data flow
+
+```mermaid
+sequenceDiagram
+  actor User
+  participant Page as page.tsx
+  participant Drop as FileDropZone
+  participant Src as volume-source
+  participant NV as NiivueViewer
+  participant GPU as GPU WebGL2
+
+  User->>Drop: Choose folder or drop directory
+  Drop->>Src: .nii / .nii.gz / .nii.zip only
+  Src->>Src: Zip64 unzip on CPU if needed
+  Src-->>Page: VolumeData name + ArrayBuffer
+  Page->>NV: all modalities + seg
+  NV->>GPU: upload 3D textures
+  GPU-->>User: 3D ray-cast or MPR slices
+  User->>NV: orbit, slice, colormap, overlay toggle
+  NV->>GPU: redraw
+```
 
 ## Deploy (GitHub Actions → Vercel)
 
@@ -31,6 +107,8 @@ Every push to `main` builds on GitHub and deploys to Vercel production. Pull req
 
 No app env vars. After secrets are set, `git push` to `main` ships the site.
 
+If Actions fails with `--token` missing a value, the `VERCEL_TOKEN` secret is blank or unnamed — recreate it exactly as `VERCEL_TOKEN` (no extra spaces).
+
 ## Features
 
 - Drag-and-drop / **folder picker**: upload a whole BraTS case folder; every `.nii` / `.nii.gz` / `.nii.zip` inside is loaded (other files ignored)
@@ -42,19 +120,6 @@ No app env vars. After secrets are set, `git push` to `main` ships the site.
 - Colormap selector (gray, viridis, plasma, inferno, hot)
 - Reset-view button (camera, zoom, pan, and crosshair)
 - Loading spinners and error states for bad/corrupt/unsupported files and renderer failures
-
-## Architecture
-
-Everything runs in the **browser**. Vercel (or `npm run dev`) only serves the Next.js app. MRI files never upload.
-
-```
-BraTS case folder  →  FileDropZone (choose/drop folder)
-                   →  volume-source (keep .nii / .nii.gz / .nii.zip, Zip64 unzip)
-                   →  VolumeData { name, buffer }
-                   →  Niivue (WebGL2 GPU 3D + MPR slices + seg overlay)
-```
-
-No database, no API routes, no env vars.
 
 ## Project structure
 
@@ -119,8 +184,10 @@ async function loadVolumeFromUrl(url: string): Promise<VolumeData> {
 | 7:17 – 7:19 PM | Removed Neon/database (unused by the viewer) | ~2 min |
 | 7:19 – 7:22 PM | Drop Data / AGENTS.md / CLAUDE.md from GitHub; docs match frontend-only | ~3 min |
 | 7:24 – 7:27 PM | GitHub Actions CI/CD deploy to Vercel | ~3 min |
+| 7:27 – 7:32 PM | README: GPU render, architecture and flow diagrams | ~5 min |
+| 7:28 – 7:30 PM | Fix Actions: empty VERCEL_TOKEN / fail if secrets missing | ~2 min |
 
-Total: ~70 minutes.
+Total: ~77 minutes.
 
 ## Test data
 
