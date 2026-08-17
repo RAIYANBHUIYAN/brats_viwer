@@ -13,6 +13,24 @@ npm run dev
 
 Open http://localhost:3000 (or the port Next prints). No environment variables. You need a browser with WebGL2.
 
+## Deploy (GitHub Actions → Vercel)
+
+Every push to `main` builds on GitHub and deploys to Vercel production. Pull requests get a preview URL. Workflow: `.github/workflows/vercel.yml`.
+
+**One-time setup**
+
+1. Create a Vercel project for this repo (vercel.com → Add New → import `brats_viwer`, or `npx vercel` once locally).
+2. If Vercel Git auto-deploy is on, turn it **off** (Project → Settings → Git) so only GitHub Actions deploys — otherwise you get two deploys per push.
+3. GitHub repo → **Settings → Secrets and variables → Actions** → add:
+
+| Secret | Where to copy it |
+| --- | --- |
+| `VERCEL_TOKEN` | [vercel.com/account/tokens](https://vercel.com/account/tokens) |
+| `VERCEL_ORG_ID` | `.vercel/project.json` → `orgId` after `npx vercel link`, or Vercel team/account Settings |
+| `VERCEL_PROJECT_ID` | `.vercel/project.json` → `projectId`, or Project → Settings → General |
+
+No app env vars. After secrets are set, `git push` to `main` ships the site.
+
 ## Features
 
 - Drag-and-drop / **folder picker**: upload a whole BraTS case folder; every `.nii` / `.nii.gz` / `.nii.zip` inside is loaded (other files ignored)
@@ -55,6 +73,8 @@ src/
     viewer-config.ts    # colormaps, BraTS label colors
 scripts/
   e2e-check.mjs         # local headless load check
+.github/workflows/
+  vercel.yml            # GitHub Actions → Vercel
 ```
 
 ## Where the backend seam is
@@ -98,8 +118,9 @@ async function loadVolumeFromUrl(url: string): Promise<VolumeData> {
 | 7:15 – 7:17 PM | Commit and push Neon + folder-upload work to GitHub | ~2 min |
 | 7:17 – 7:19 PM | Removed Neon/database (unused by the viewer) | ~2 min |
 | 7:19 – 7:22 PM | Drop Data / AGENTS.md / CLAUDE.md from GitHub; docs match frontend-only | ~3 min |
+| 7:24 – 7:27 PM | GitHub Actions CI/CD deploy to Vercel | ~3 min |
 
-Total: ~67 minutes.
+Total: ~70 minutes.
 
 ## Test data
 
