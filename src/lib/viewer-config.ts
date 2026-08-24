@@ -5,7 +5,7 @@ export type ViewMode = "3d" | "multiplanar" | "axial" | "coronal" | "sagittal";
 export const VIEW_MODE_LABELS: Record<ViewMode, string> = {
   "3d": "3D Render",
   multiplanar: "MPR (all)",
-  axial: "Axial",
+  axial: "Depth (Z)",
   coronal: "Coronal",
   sagittal: "Sagittal",
 };
@@ -79,3 +79,18 @@ export const SEG_COLORMAP = {
 };
 
 export const SEG_OPACITY = 0.65;
+
+/** Map axial depth index → Niivue clip plane [depth, azimuth°, elevation°]. */
+export function clipFromDepthZ(z: number, nz: number): [number, number, number] {
+  if (nz < 2) return [2, 0, 0];
+  const t = clamp01(z / (nz - 1));
+  // Signed distance from volume center; elevation 0 ≈ axial cut through Z.
+  return [(t - 0.5) * 1.5, 0, 0];
+}
+
+/** Disable clipping (depth ≥ 2 per Niivue docs). */
+export const CLIP_OFF: [number, number, number] = [2, 0, 0];
+
+function clamp01(v: number): number {
+  return Math.min(1, Math.max(0, v));
+}

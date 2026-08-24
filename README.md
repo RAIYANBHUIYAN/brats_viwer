@@ -113,6 +113,8 @@ If Actions fails with `--token` missing a value, the `VERCEL_TOKEN` secret is bl
 
 - Drag-and-drop / **folder picker**: upload a whole BraTS case folder; every `.nii` / `.nii.gz` / `.nii.zip` inside is loaded (other files ignored)
 - Compiled multi-volume view: switch the base image (FLAIR/T1/T1ce/T2), toggle the segmentation as a colored tumor overlay (necrotic core / edema / enhancing tumor legend)
+- **Depth (Z) view**: opens on load as axial slices through the volume; filmstrip + slider + Play steps through depth with tumor overlay on the thumbs
+- **3D cut inside**: clip plane follows Depth (Z) so the volume opens and shows internal structure (toggle **Cut inside**). Applies to every modality, not only FLAIR.
 - Accepts `.nii`, `.nii.gz`, and zipped volumes (`.nii.zip`, as distributed with BraTS 2020) — ZIPs are extracted in the browser (small built-in Zip64-aware reader; deflate via [fflate](https://github.com/101arrowz/fflate), already a Niivue dependency)
 - 3D volume render: drag to orbit 360°, scroll to zoom, right-drag to pan
 - 2D views: MPR (all three planes at once) or a single axial/coronal/sagittal plane with a slice-index slider (the slider stays in sync when you click or scroll in the canvas)
@@ -132,10 +134,12 @@ src/
   components/
     FileDropZone.tsx    # folder picker + drop
     NiivueViewer.tsx    # GPU volume + MPR + overlay
+    DepthFilmstrip.tsx  # Z-depth strip + play
     ViewerControls.tsx
   lib/
     volume-source.ts    # File → ArrayBuffer seam
     viewer-config.ts    # colormaps, BraTS label colors
+    depth-slice.ts      # axial thumbnails for depth strip
 scripts/
   e2e-check.mjs         # local headless load check
 .github/workflows/
@@ -186,8 +190,12 @@ async function loadVolumeFromUrl(url: string): Promise<VolumeData> {
 | 7:24 – 7:27 PM | GitHub Actions CI/CD deploy to Vercel | ~3 min |
 | 7:27 – 7:32 PM | README: GPU render, architecture and flow diagrams | ~5 min |
 | 7:28 – 7:30 PM | Fix Actions: empty VERCEL_TOKEN / fail if secrets missing | ~2 min |
+| 3:42 – 3:50 PM | Depth-wise (Z) filmstrip + play for loaded sample | ~8 min |
+| 4:00 – 4:05 PM | 3D internal cut: clip plane synced to Depth (Z) | ~5 min |
+| 4:09 – 4:16 PM | Clip T1/T1ce/T2 too (Niivue only clipped volume 0 / FLAIR) | ~7 min |
+| 4:24 – 4:26 PM | Commit and push depth view + 3D cut to GitHub | ~2 min |
 
-Total: ~77 minutes.
+Total: ~99 minutes.
 
 ## Test data
 

@@ -23,6 +23,8 @@ interface ViewerControlsProps {
   segPresent: boolean;
   showSeg: boolean;
   onToggleSeg: (show: boolean) => void;
+  cutInside: boolean;
+  onCutInsideChange: (enabled: boolean) => void;
   viewMode: ViewMode;
   onViewModeChange: (mode: ViewMode) => void;
   opacity: number;
@@ -48,6 +50,8 @@ export default function ViewerControls(props: ViewerControlsProps) {
     segPresent,
     showSeg,
     onToggleSeg,
+    cutInside,
+    onCutInsideChange,
     viewMode,
     onViewModeChange,
     opacity,
@@ -62,7 +66,7 @@ export default function ViewerControls(props: ViewerControlsProps) {
     onResetView,
   } = props;
 
-  const showSliceSlider = isPlaneMode(viewMode);
+  const showSliceSlider = isPlaneMode(viewMode) && viewMode !== "axial";
 
   return (
     <aside
@@ -127,6 +131,24 @@ export default function ViewerControls(props: ViewerControlsProps) {
         </section>
       )}
 
+      {viewMode === "3d" && (
+        <section>
+          <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-200">
+            <input
+              type="checkbox"
+              checked={cutInside}
+              onChange={(e) => onCutInsideChange(e.target.checked)}
+              className="h-4 w-4 accent-sky-400"
+            />
+            Cut inside (clip)
+          </label>
+          <p className="mt-1 text-xs text-slate-500">
+            Opens the 3D volume at the current Depth (Z). Scrub the strip below
+            to peel through internal structure.
+          </p>
+        </section>
+      )}
+
       <section>
         <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
           View
@@ -155,7 +177,7 @@ export default function ViewerControls(props: ViewerControlsProps) {
             htmlFor="slice-slider"
             className="mb-2 flex justify-between text-xs font-semibold uppercase tracking-wider text-slate-400"
           >
-            <span>Slice</span>
+            <span>{viewMode === "coronal" ? "Coronal" : "Sagittal"}</span>
             <span className="font-mono normal-case text-slate-300">
               {sliceIndex} / {maxSliceIndex}
             </span>
