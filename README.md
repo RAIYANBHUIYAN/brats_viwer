@@ -38,9 +38,8 @@ If WebGL2 is missing, the canvas shows a renderer error. A colormap (gray, virid
 flowchart LR
   subgraph host ["Host — no GPU render"]
     GH["GitHub"]
-    GHA["GitHub Actions"]
     V["Vercel\nserves JS/CSS"]
-    GH --> GHA --> V
+    GH -->|"push main"| V
   end
 
   subgraph browser ["User browser"]
@@ -89,25 +88,15 @@ sequenceDiagram
   NV->>GPU: redraw
 ```
 
-## Deploy (GitHub Actions → Vercel)
+## Deploy (Vercel Git)
 
-Every push to `main` builds on GitHub and deploys to Vercel production. Pull requests get a preview URL. Workflow: `.github/workflows/vercel.yml`.
+Production deploys from the GitHub repo via Vercel’s Git integration: push to `main` → Vercel builds and publishes. No GitHub Actions secrets required.
 
-**One-time setup**
+**One-time setup:** vercel.com → Add New → import `brats_viwer` (or `npx vercel` once locally and link the project). Keep Git auto-deploy **on**.
 
-1. Create a Vercel project for this repo (vercel.com → Add New → import `brats_viwer`, or `npx vercel` once locally).
-2. If Vercel Git auto-deploy is on, turn it **off** (Project → Settings → Git) so only GitHub Actions deploys — otherwise you get two deploys per push.
-3. GitHub repo → **Settings → Secrets and variables → Actions** → add:
+Live site: https://brats-viwer.vercel.app
 
-| Secret | Where to copy it |
-| --- | --- |
-| `VERCEL_TOKEN` | [vercel.com/account/tokens](https://vercel.com/account/tokens) |
-| `VERCEL_ORG_ID` | `.vercel/project.json` → `orgId` after `npx vercel link`, or Vercel team/account Settings |
-| `VERCEL_PROJECT_ID` | `.vercel/project.json` → `projectId`, or Project → Settings → General |
-
-No app env vars. After secrets are set, `git push` to `main` ships the site.
-
-If Actions fails with `--token` missing a value, the `VERCEL_TOKEN` secret is blank or unnamed — recreate it exactly as `VERCEL_TOKEN` (no extra spaces).
+No app env vars.
 
 ## Features
 
@@ -142,8 +131,6 @@ src/
     depth-slice.ts      # axial thumbnails for depth strip
 scripts/
   e2e-check.mjs         # local headless load check
-.github/workflows/
-  vercel.yml            # GitHub Actions → Vercel
 ```
 
 ## Where the backend seam is
@@ -194,8 +181,9 @@ async function loadVolumeFromUrl(url: string): Promise<VolumeData> {
 | 4:00 – 4:05 PM | 3D internal cut: clip plane synced to Depth (Z) | ~5 min |
 | 4:09 – 4:16 PM | Clip T1/T1ce/T2 too (Niivue only clipped volume 0 / FLAIR) | ~7 min |
 | 4:24 – 4:26 PM | Commit and push depth view + 3D cut to GitHub | ~2 min |
+| 1:10 – 1:12 PM | Drop Actions→Vercel workflow; deploy via Vercel Git only | ~2 min |
 
-Total: ~99 minutes.
+Total: ~101 minutes.
 
 ## Test data
 
